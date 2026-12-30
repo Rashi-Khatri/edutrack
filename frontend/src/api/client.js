@@ -21,7 +21,7 @@ export const apiClient = axios.create({
 // Request interceptor to attach JWT token
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('edutrack_token');
+    const token = sessionStorage.getItem('edutrack_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -37,9 +37,8 @@ apiClient.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       // Clear token and saved route if invalid or expired
       if (!window.location.pathname.includes('/login')) {
-        localStorage.removeItem('edutrack_token');
-        localStorage.removeItem('edutrack_user');
-        localStorage.removeItem('edutrack_redirect');
+        sessionStorage.removeItem('edutrack_token');
+        sessionStorage.removeItem('edutrack_user');
         sessionStorage.removeItem('edutrack_redirect');
         window.dispatchEvent(new Event('auth_logout'));
       }

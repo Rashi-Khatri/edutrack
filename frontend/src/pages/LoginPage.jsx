@@ -77,7 +77,6 @@ export const LoginPage = () => {
     const result = await login(subdomain, email, password, selectedRole);
     if (result.success) {
       // Clear any saved redirect route and ensure navigation directly to /dashboard
-      localStorage.removeItem('edutrack_redirect');
       sessionStorage.removeItem('edutrack_redirect');
       window.history.replaceState(null, '', '/dashboard');
     } else {

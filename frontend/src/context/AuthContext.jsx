@@ -4,22 +4,26 @@ import apiClient from '../api/client';
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => localStorage.getItem('edutrack_token'));
+  const [token, setToken] = useState(() => sessionStorage.getItem('edutrack_token'));
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('edutrack_user');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = sessionStorage.getItem('edutrack_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
   const [loading, setLoading] = useState(true);
 
   // Load user profile on mount if token exists
   useEffect(() => {
     const initAuth = async () => {
-      const storedToken = localStorage.getItem('edutrack_token');
+      const storedToken = sessionStorage.getItem('edutrack_token');
       if (storedToken) {
         try {
           const res = await apiClient.get('/auth/me');
           setUser(res.data);
-          localStorage.setItem('edutrack_user', JSON.stringify(res.data));
+          sessionStorage.setItem('edutrack_user', JSON.stringify(res.data));
         } catch (err) {
           console.error('Failed to load user profile:', err);
           logout();
@@ -62,11 +66,10 @@ export const AuthProvider = ({ children }) => {
 
       setToken(access_token);
       setUser(userData);
-      localStorage.setItem('edutrack_token', access_token);
-      localStorage.setItem('edutrack_user', JSON.stringify(userData));
+      sessionStorage.setItem('edutrack_token', access_token);
+      sessionStorage.setItem('edutrack_user', JSON.stringify(userData));
 
       // Always clear any saved redirect route and redirect directly to /dashboard
-      localStorage.removeItem('edutrack_redirect');
       sessionStorage.removeItem('edutrack_redirect');
       window.history.replaceState(null, '', '/dashboard');
 
@@ -80,10 +83,9 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     setToken(null);
     setUser(null);
-    localStorage.removeItem('edutrack_token');
-    localStorage.removeItem('edutrack_user');
+    sessionStorage.removeItem('edutrack_token');
+    sessionStorage.removeItem('edutrack_user');
     // Clear any saved redirect routes or session paths on logout
-    localStorage.removeItem('edutrack_redirect');
     sessionStorage.removeItem('edutrack_redirect');
     window.history.replaceState(null, '', '/');
   };
@@ -92,7 +94,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await apiClient.get('/auth/me');
       setUser(res.data);
-      localStorage.setItem('edutrack_user', JSON.stringify(res.data));
+      sessionStorage.setItem('edutrack_user', JSON.stringify(res.data));
       return res.data;
     } catch (err) {
       console.error('Failed to refresh user profile:', err);
