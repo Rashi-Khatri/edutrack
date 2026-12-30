@@ -3,31 +3,81 @@ import apiClient from '../api/client';
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => sessionStorage.getItem('edutrack_token'));
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem('edutrack_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
+const AUTH_KEYS = ['edutrack_token', 'edutrack_user', 'edutrack_redirect'];
+
+const clearLegacyLocalStorage = () => {
+  try {
+    AUTH_KEYS.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Ignore storage access errors
+  }
+};
+
+const clearAuthStorage = () => {
+  try {
+    AUTH_KEYS.forEach((key) => sessionStorage.removeItem(key));
+  } catch {
+    // Ignore storage access errors
+  }
+  clearLegacyLocalStorage();
+};
+
+const readStoredToken = () => {
+  try {
+    return sessionStorage.getItem('edutrack_token') || null;
+  } catch {
+    clearAuthStorage();
+    return null;
+  }
+};
+
+const readStoredUser = () => {
+  try {
+    const saved = sessionStorage.getItem('edutrack_user');
+    if (!saved) return null;
+    const parsed = JSON.parse(saved);
+    if (!parsed || typeof parsed !== 'object' || !parsed.role) {
+      clearAuthStorage();
       return null;
     }
+    return parsed;
+  } catch {
+    // Corrupted JSON or inaccessible storage -> wipe stale/corrupted keys and fall back to LoginPage
+    clearAuthStorage();
+    return null;
+  }
+};
+
+export const AuthProvider = ({ children }) => {
+  // Always clear stale legacy localStorage auth keys on startup
+  const [token, setToken] = useState(() => {
+    clearLegacyLocalStorage();
+    return readStoredToken();
   });
+  const [user, setUser] = useState(() => readStoredUser());
   const [loading, setLoading] = useState(true);
 
   // Load user profile on mount if token exists
   useEffect(() => {
     const initAuth = async () => {
-      const storedToken = sessionStorage.getItem('edutrack_token');
+      const storedToken = readStoredToken();
       if (storedToken) {
         try {
           const res = await apiClient.get('/auth/me');
           setUser(res.data);
-          sessionStorage.setItem('edutrack_user', JSON.stringify(res.data));
+          try {
+            sessionStorage.setItem('edutrack_user', JSON.stringify(res.data));
+          } catch {
+            // Ignore storage quota errors
+          }
         } catch (err) {
           console.error('Failed to load user profile:', err);
           logout();
         }
+      } else {
+        // Ensure partial/orphaned user state is cleared if no token exists
+        setUser(null);
+        clearAuthStorage();
       }
       setLoading(false);
     };
@@ -66,11 +116,16 @@ export const AuthProvider = ({ children }) => {
 
       setToken(access_token);
       setUser(userData);
-      sessionStorage.setItem('edutrack_token', access_token);
-      sessionStorage.setItem('edutrack_user', JSON.stringify(userData));
+      try {
+        clearLegacyLocalStorage();
+        sessionStorage.setItem('edutrack_token', access_token);
+        sessionStorage.setItem('edutrack_user', JSON.stringify(userData));
+        sessionStorage.removeItem('edutrack_redirect');
+      } catch {
+        // Ignore storage write errors
+      }
 
-      // Always clear any saved redirect route and redirect directly to /dashboard
-      sessionStorage.removeItem('edutrack_redirect');
+      // Always redirect directly to /dashboard
       window.history.replaceState(null, '', '/dashboard');
 
       return { success: true, user: userData };
@@ -83,10 +138,7 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     setToken(null);
     setUser(null);
-    sessionStorage.removeItem('edutrack_token');
-    sessionStorage.removeItem('edutrack_user');
-    // Clear any saved redirect routes or session paths on logout
-    sessionStorage.removeItem('edutrack_redirect');
+    clearAuthStorage();
     window.history.replaceState(null, '', '/');
   };
 
@@ -94,7 +146,11 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await apiClient.get('/auth/me');
       setUser(res.data);
-      sessionStorage.setItem('edutrack_user', JSON.stringify(res.data));
+      try {
+        sessionStorage.setItem('edutrack_user', JSON.stringify(res.data));
+      } catch {
+        // Ignore storage write errors
+      }
       return res.data;
     } catch (err) {
       console.error('Failed to refresh user profile:', err);

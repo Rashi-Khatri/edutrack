@@ -21,9 +21,13 @@ export const apiClient = axios.create({
 // Request interceptor to attach JWT token
 apiClient.interceptors.request.use(
   (config) => {
-    const token = sessionStorage.getItem('edutrack_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    try {
+      const token = sessionStorage.getItem('edutrack_token');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    } catch {
+      // Ignore storage access errors
     }
     return config;
   },
@@ -37,9 +41,16 @@ apiClient.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       // Clear token and saved route if invalid or expired
       if (!window.location.pathname.includes('/login')) {
-        sessionStorage.removeItem('edutrack_token');
-        sessionStorage.removeItem('edutrack_user');
-        sessionStorage.removeItem('edutrack_redirect');
+        try {
+          sessionStorage.removeItem('edutrack_token');
+          sessionStorage.removeItem('edutrack_user');
+          sessionStorage.removeItem('edutrack_redirect');
+          localStorage.removeItem('edutrack_token');
+          localStorage.removeItem('edutrack_user');
+          localStorage.removeItem('edutrack_redirect');
+        } catch {
+          // Ignore storage access errors
+        }
         window.dispatchEvent(new Event('auth_logout'));
       }
     }
