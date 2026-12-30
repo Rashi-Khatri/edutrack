@@ -1,0 +1,54 @@
+# Environment variables & secrets
+.env
+*.env
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*.pyc
+*$py.class
+*.so
+venv/
+.venv/
+.venv
+env/
+ENV/
+
+# Build & packaging artifacts
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local SQLite databases
+*.db
+*.sqlite3
+edutrack.db
+test_edutrack.db
+
+# Node / Frontend dependencies & build outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
